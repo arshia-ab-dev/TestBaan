@@ -188,13 +188,29 @@
 ## 🔒 ۵. دسترسی خصوصی تیم از راه دور با Tailscale (اختیاری)
 
 برای دسترسی امن و پایدار اعضای تیم از خارج شبکه محلی (بدون نیاز به Port Forwarding یا تانل کلودفلر):
+
 1. نرم‌افزار **Tailscale** را روی ویندوز سرور نصب و لاگین کنید.
 2. در پنل [Tailscale DNS](https://login.tailscale.com/admin/dns) گزینه‌های **MagicDNS** و **HTTPS Certificates** را فعال کنید.
-3. برای صدور گواهی SSL اختصاصی دامنه تیل‌اسکیل در پاورشل بزنید:
+3. در پاورشل (در یک پوشه دلخواه مثل `C:\certs`) دستور زیر را بزنید تا فایل‌های `.crt` و `.key` تولید شوند:
    ```powershell
+   mkdir C:\certs -Force
+   cd C:\certs
    tailscale cert <server-name>.<tailnet-name>.ts.net
    ```
-4. گواهی را در Binding پورت ۴۴۳ IIS برای نام دامنه `.ts.net` تنظیم کرده و آدرس `https://<server-name>.<tailnet-name>.ts.net/api/auth/callback/google` را در **Authorized redirect URIs** کنسول گوگل اضافه کنید.
+4. **تبدیل فایل‌های `.crt` و `.key` به `.pfx` (الزامی برای IIS):**  
+   از آنجا که IIS نمی‌تواند فایل‌های جداگانه `.crt` و `.key` را مستقیماً قبول کند، با ابزار `openssl` (که همراه Git for Windows از قبل نصب است) آن‌ها را به یک فایل `.pfx` ترکیب کنید (از شما یک رمز موقت می‌پرسد که هر عبارتی می‌توانید بدهید):
+   ```powershell
+   & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -export -out "<server-name>.<tailnet-name>.ts.net.pfx" -inkey "<server-name>.<tailnet-name>.ts.net.key" -in "<server-name>.<tailnet-name>.ts.net.crt"
+   ```
+5. **ایمپورت فایل `.pfx` در IIS:**
+   * **روش گرافیکی:** روی فایل `.pfx` ساخته شده دوبار کلیک کنید ➔ گزینه **Local Machine** را بزنید ➔ رمز مرحله قبل را وارد کنید ➔ آن را در انبار **`WebHosting`** (یا `Personal`) ذخیره کنید. *(همچنین می‌توانید مستقیم از IIS Manager > نام سرور > **Server Certificates** > **Import...** فایل `.pfx` را وارد کنید).*
+   * **روش دستوری:**
+     ```powershell
+     certutil -importPFX "<server-name>.<tailnet-name>.ts.net.pfx"
+     ```
+6. **اتصال در IIS و کنسول گوگل:**
+   * در IIS (`Default Web Site > Bindings...`) یک Binding جدید با نوع `https`، پورت `443`، تیک **SNI** و نام `<server-name>.<tailnet-name>.ts.net` بسازید و گواهی ایمپورت‌شده را انتخاب کنید.
+   * آدرس `https://<server-name>.<tailnet-name>.ts.net/api/auth/callback/google` را در **Authorized redirect URIs** کنسول گوگل اضافه کنید.
 
 ---
 
