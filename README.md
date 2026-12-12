@@ -9,7 +9,7 @@
 ## ✨ ۱. معرفی پروژه و معماری (Overview & Architecture)
 
 ### قابلیت‌های کلیدی
-* **معماری دیتابیس یکپارچه (`src/lib/db.ts`):** تشخیص خودکار محیط اجرا؛ استفاده از **Cloudflare D1** در محیط ابری و درایور **`@libsql/client`** (با فایل محلی `testbaan.db` در حالت WAL) روی ویندوز سرور.
+* **معماری دیتابیس یکپارچه (`src/lib/db.ts`):** تشخیص خودکار محیط اجرا؛ استفاده از **Cloudflare D1** در محیط ابری و درایور **`node:sqlite`** (با فایل محلی `testbaan.db` در حالت WAL) روی ویندوز سرور.
 * **مسیریابی هوشمند چنددامنه‌ای (`getBaseUrl`):** تشخیص پویای دامنه و پروتکل از روی هدرهای درخواست مرورگر برای پشتیبانی همزمان از دامنه‌های مختلف (عمومی، CDN، تانل، Tailscale و شبکه محلی).
 * **احراز هویت سه‌گانه و امن:**
   * ورود با **Google OAuth 2.0** (دارای قفل امنیتی تک‌دستگاهه).
@@ -23,7 +23,7 @@
 ### پشته فناوری (Tech Stack)
 * **Frontend & Backend:** Next.js 16 • React 19 • TypeScript • Tailwind CSS v4
 * **Cloud Runtime:** Cloudflare Workers (`@opennextjs/cloudflare`) + Cloudflare D1
-* **Self-Hosted Runtime:** Node.js 22 LTS + IIS Reverse Proxy + `@libsql/client` (SQLite)
+* **Self-Hosted Runtime:** Node.js 22 LTS + IIS Reverse Proxy + `node:sqlite` (SQLite)
 
 ---
 

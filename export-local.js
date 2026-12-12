@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const { createClient } = require('@libsql/client');
+const sqlite = require('node:sqlite');
+
+const Database = sqlite.Database ?? sqlite.DatabaseSync;
 
 function escapeSqlValue(val) {
   if (val === null || val === undefined) return 'NULL';
@@ -8,7 +10,7 @@ function escapeSqlValue(val) {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
-async function exportLocalDb() {
+function exportLocalDb() {
   const dbFile = path.join(__dirname, 'testbaan.db');
   const outFile = path.join(__dirname, 'local-dump.sql');
 
@@ -17,20 +19,19 @@ async function exportLocalDb() {
     process.exit(1);
   }
 
-  const client = createClient({ url: `file:${dbFile}` });
+  const db = new Database(dbFile);
+  db.exec('PRAGMA busy_timeout = 5000;');
 
-  // ادغام تغییرات فایل -wal به داخل فایل اصلی قبل از بکاپ
   try {
-    await client.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   } catch {}
 
   console.log('⏳ در حال استخراج ساختار و داده‌های testbaan.db...');
 
-  const { rows: tables } = await client.execute(
-    "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-  );
+  const tables = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+    .all();
 
-  // ترتیب استاندارد جداول برای رعایت کلیدهای خارجی (ابتدا جداول والد)
   const preferredOrder = [
     'users',
     'books',
@@ -55,27 +56,34 @@ async function exportLocalDb() {
   lines.push('PRAGMA defer_foreign_keys = TRUE;');
   lines.push('');
 
-  // حذف جداول از انتها به ابتدا (ابتدا فرزندان)
   for (const t of [...orderedTables].reverse()) {
     lines.push(`DROP TABLE IF EXISTS "${t.name}";`);
   }
   lines.push('');
 
-  // ساخت جداول و درج داده‌ها
   for (const t of orderedTables) {
     lines.push(`${String(t.sql).trim().replace(/;$/, '')};`);
 
-    const { rows, columns } = await client.execute(`SELECT * FROM "${t.name}"`);
-    for (const row of rows) {
-      const cols = columns.map((c) => `"${c}"`).join(',');
-      const vals = columns.map((c) => escapeSqlValue(row[c])).join(',');
-      lines.push(`INSERT INTO "${t.name}" (${cols}) VALUES (${vals});`);
+    const rows = db.prepare(`SELECT * FROM "${t.name}"`).all();
+    if (rows.length > 0) {
+      const columns = Object.keys(rows[0]);
+      const colsSql = columns.map((c) => `"${c}"`).join(',');
+      for (const row of rows) {
+        const vals = columns.map((c) => escapeSqlValue(row[c])).join(',');
+        lines.push(`INSERT INTO "${t.name}" (${colsSql}) VALUES (${vals});`);
+      }
     }
     lines.push('');
   }
 
+  db.close();
   fs.writeFileSync(outFile, lines.join('\n'), 'utf8');
   console.log('✅ بکاپ کامل با موفقیت در فایل local-dump.sql ذخیره شد!');
 }
 
-exportLocalDb().catch(console.error);
+try {
+  exportLocalDb();
+} catch (err) {
+  console.error('❌ خطا در خروجی گرفتن از دیتابیس:', err);
+  process.exit(1);
+}

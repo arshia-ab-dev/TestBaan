@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { createClient } = require('@libsql/client');
+const sqlite = require('node:sqlite');
 
-async function importDump() {
-  // پشتیبانی از نام فایل ورودی (پیش‌فرض: remote-dump.sql)
+const Database = sqlite.Database ?? sqlite.DatabaseSync;
+
+function importDump() {
   const fileName = process.argv[2] || 'remote-dump.sql';
   const dumpFile = path.join(__dirname, fileName);
   const dbFile = path.join(__dirname, 'testbaan.db');
@@ -13,16 +14,30 @@ async function importDump() {
     process.exit(1);
   }
 
-  if (fs.existsSync(dbFile)) {
-    fs.unlinkSync(dbFile);
+  // پاکسازی کامل فایل اصلی و فایل‌های موقت WAL/SHM برای جلوگیری از تداخل
+  for (const file of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) {
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
   }
 
-  const client = createClient({ url: `file:${dbFile}` });
+  const db = new Database(dbFile);
+  db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = OFF;');
 
   console.log(`⏳ در حال ایمپورت ${fileName} به دیتابیس محلی...`);
   const sql = fs.readFileSync(dumpFile, 'utf8');
-  await client.executeMultiple(sql);
+  db.exec(sql);
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.close();
+
   console.log('✅ تمام اطلاعات با موفقیت روی testbaan.db بارگذاری شد!');
 }
 
-importDump().catch(console.error);
+try {
+  importDump();
+} catch (err) {
+  console.error('❌ خطا در ایمپورت دیتابیس:', err);
+  process.exit(1);
+}

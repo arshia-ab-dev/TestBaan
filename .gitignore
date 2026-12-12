@@ -55,4 +55,10 @@ next-env.d.ts
 
 remote-dump.sql
 
-testbaan.db
+local-dump.sql
+
+*.db
+
+*.db-wal
+
+*.dn-shm

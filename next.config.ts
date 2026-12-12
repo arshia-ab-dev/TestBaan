@@ -4,13 +4,9 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 if (process.env.NODE_ENV === "development" && process.env.DB_DRIVER !== "sqlite") {
   try {
     initOpenNextCloudflareForDev();
-  } catch {
-    // در صورت عدم دسترسی نادیده گرفته شود
-  }
+  } catch {}
 }
 
-const nextConfig: NextConfig = {
-  serverExternalPackages: ["@libsql/client"],
-};
+const nextConfig: NextConfig = {};
 
 export default nextConfig;

@@ -22,6 +22,7 @@ export async function getAuthUser() {
 
     return null;
   } catch (error) {
+    console.error('❌ Auth/DB Error:', error);
     return null;
   }
 }
